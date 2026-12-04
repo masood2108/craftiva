@@ -27,6 +27,30 @@ const ProductDetails = ({ onAdd }) => {
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState(null);
   const [wishlist, setWishlist] = useState(false);
+  const handleShare = async () => {
+  const productUrl = window.location.href;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: product.name,
+        text: `Check out ${product.name}!`,
+        url: productUrl,
+      });
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        console.error("Sharing failed:", error);
+      }
+    }
+  } else {
+    try {
+      await navigator.clipboard.writeText(productUrl);
+      alert("Product link copied!");
+    } catch (error) {
+      alert("Unable to copy link. Copy URL from browser.");
+    }
+  }
+};
 
   // Load product
   useEffect(() => {
@@ -528,6 +552,12 @@ const ProductDetails = ({ onAdd }) => {
                 <Zap size={18} />
                 Order Now
               </button>
+              <button
+  onClick={handleShare}
+  className="w-full border-2 border-[#762F43] text-[#762F43] py-4 rounded-full font-semibold"
+>
+  Share Product
+</button>
 
             </div>
 

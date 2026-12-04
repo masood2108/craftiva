@@ -43,7 +43,13 @@ export default function Checkout({ cart, onOrderPlaced }) {
     name: "",
     phone: "",
     email: auth.currentUser?.email || "",
-    address: "",
+    pincode: "",
+    house: "",
+    area: "",
+    city: "",
+    state: "",
+    landmark: "",
+    addressType: "Home",
   });
 
   // Subscribe to admin's UPI settings
@@ -80,6 +86,59 @@ export default function Checkout({ cart, onOrderPlaced }) {
 
   const formatPrice = (price) =>
     Number(price || 0).toLocaleString("en-IN");
+
+  const states = [
+    "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar",
+    "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh",
+    "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra",
+    "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab",
+    "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+    "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi",
+    "Jammu and Kashmir", "Ladakh",
+  ];
+
+  const formattedAddress = [
+    details.house,
+    details.area,
+    details.landmark,
+    details.city,
+    details.state,
+    details.pincode,
+    "India",
+    `Address type: ${details.addressType}`,
+  ].filter(Boolean).join(", ");
+
+  const handlePincodeChange = (e) => {
+    const pincode = e.target.value.replace(/\D/g, "").slice(0, 6);
+    setDetails((old) => ({ ...old, pincode }));
+  };
+
+  const fetchPincodeDetails = async () => {
+    if (details.pincode.length !== 6) return;
+
+    try {
+      const response = await fetch(
+        `https://api.postalpincode.in/pincode/${details.pincode}`
+      );
+      if (!response.ok) throw new Error("Pincode lookup failed");
+
+      const data = await response.json();
+      if (data[0]?.Status !== "Success" || !data[0]?.PostOffice?.length) {
+        toast.error("Invalid pincode");
+        return;
+      }
+
+      const postOffice = data[0].PostOffice[0];
+      setDetails((old) => ({
+        ...old,
+        city: old.city || postOffice.District || "",
+        state: old.state || postOffice.State || "",
+      }));
+    } catch (error) {
+      console.error("Pincode lookup failed:", error);
+      toast.error("Unable to fetch pincode details. Enter city and state manually.");
+    }
+  };
 
   // Generate dynamic UPI payment URI
   const upiPaymentLink = paymentSettings.upiId
@@ -181,13 +240,18 @@ export default function Checkout({ cart, onOrderPlaced }) {
       return;
     }
 
-    if (!details.email.trim()) {
-      toast.error("Enter your email address");
+    if (!/^[0-9]{6}$/.test(details.pincode)) {
+      toast.error("Enter a valid 6-digit pincode");
       return;
     }
 
-    if (!details.address.trim()) {
-      toast.error("Enter your delivery address");
+    if (
+      !details.house.trim() ||
+      !details.area.trim() ||
+      !details.city.trim() ||
+      !details.state.trim()
+    ) {
+      toast.error("Complete your shipping address");
       return;
     }
 
@@ -238,7 +302,17 @@ export default function Checkout({ cart, onOrderPlaced }) {
         customerName: details.name.trim(),
         phone: details.phone,
         email: details.email.trim(),
-        address: details.address.trim(),
+        address: formattedAddress,
+        addressDetails: {
+          house: details.house.trim(),
+          area: details.area.trim(),
+          city: details.city.trim(),
+          state: details.state.trim(),
+          pincode: details.pincode,
+          landmark: details.landmark.trim(),
+          addressType: details.addressType,
+          country: "India",
+        },
 
         items: orderItems,
 
@@ -307,80 +381,196 @@ export default function Checkout({ cart, onOrderPlaced }) {
               Delivery details
             </h2>
 
-            {/* NAME */}
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-[#762F43]">
-                Full name *
-              </label>
+            {/* SHIPPING ADDRESS */}
+            <div className="space-y-6">
+              <h2 className="display-font text-2xl text-[#302326]">
+                Shipping Address
+              </h2>
 
-              <input
-                required
-                name="name"
-                type="text"
-                placeholder="Enter your full name"
-                value={details.name}
-                onChange={handleChange}
-                className="w-full rounded-xl border border-[#DFC6C5] bg-white px-4 py-4 text-sm outline-none focus:border-[#762F43]"
-              />
-            </div>
+              {/* NAME */}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                  Name *
+                </label>
+                <input
+                  required
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  value={details.name}
+                  onChange={handleChange}
+                  placeholder="Enter Customer Name"
+                  className="w-full rounded-lg border border-[#C9BDBB] bg-transparent px-4 py-4 outline-none focus:border-[#762F43]"
+                />
+              </div>
 
-            {/* PHONE */}
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-[#762F43]">
-                Phone number *
-              </label>
+              {/* PHONE AND PINCODE */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                    Phone Number *
+                  </label>
+                  <div className="flex items-center rounded-lg border border-[#C9BDBB] px-4 focus-within:border-[#762F43]">
+                    <span className="mr-3 text-sm">+91</span>
+                    <input
+                      required
+                      name="phone"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      maxLength={10}
+                      value={details.phone}
+                      onChange={(e) =>
+                        setDetails((old) => ({
+                          ...old,
+                          phone: e.target.value.replace(/\D/g, "").slice(0, 10),
+                        }))
+                      }
+                      placeholder="10-digit mobile number"
+                      className="w-full bg-transparent py-4 outline-none"
+                    />
+                  </div>
+                  <p className="mt-2 text-xs text-[#806F70]">
+                    Order updates will be sent via WhatsApp.
+                  </p>
+                </div>
 
-              <input
-                required
-                name="phone"
-                type="tel"
-                maxLength="10"
-                placeholder="10-digit mobile number"
-                value={details.phone}
-                onChange={(e) =>
-                  setDetails((old) => ({
-                    ...old,
-                    phone: e.target.value
-                      .replace(/\D/g, "")
-                      .slice(0, 10),
-                  }))
-                }
-                className="w-full rounded-xl border border-[#DFC6C5] bg-white px-4 py-4 text-sm outline-none focus:border-[#762F43]"
-              />
-            </div>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                    Pincode *
+                  </label>
+                  <input
+                    required
+                    name="pincode"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    maxLength={6}
+                    value={details.pincode}
+                    onChange={handlePincodeChange}
+                    onBlur={fetchPincodeDetails}
+                    placeholder="E.g. 401105"
+                    className="w-full rounded-lg border border-[#C9BDBB] bg-transparent px-4 py-4 outline-none focus:border-[#762F43]"
+                  />
+                </div>
+              </div>
 
-            {/* EMAIL */}
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-[#762F43]">
-                Email address *
-              </label>
+              {/* HOUSE / FLAT */}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                  Flat, House no, Building, Company, Apartment *
+                </label>
+                <input
+                  required
+                  name="house"
+                  autoComplete="address-line1"
+                  value={details.house}
+                  onChange={handleChange}
+                  placeholder="House / Flat / Floor No."
+                  className="w-full rounded-lg border border-[#C9BDBB] bg-transparent px-4 py-4 outline-none focus:border-[#762F43]"
+                />
+              </div>
 
-              <input
-                required
-                name="email"
-                type="email"
-                placeholder="Enter your email"
-                value={details.email}
-                onChange={handleChange}
-                className="w-full rounded-xl border border-[#DFC6C5] bg-white px-4 py-4 text-sm outline-none focus:border-[#762F43]"
-              />
-            </div>
+              {/* AREA / STREET */}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                  Area, Street, Sector, Village *
+                </label>
+                <input
+                  required
+                  name="area"
+                  autoComplete="address-line2"
+                  value={details.area}
+                  onChange={handleChange}
+                  placeholder="Apartment / Road / Area"
+                  className="w-full rounded-lg border border-[#C9BDBB] bg-transparent px-4 py-4 outline-none focus:border-[#762F43]"
+                />
+              </div>
 
-            {/* ADDRESS */}
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-[#762F43]">
-                Full delivery address *
-              </label>
+              {/* CITY AND STATE */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                    Town / City *
+                  </label>
+                  <input
+                    required
+                    name="city"
+                    autoComplete="address-level2"
+                    value={details.city}
+                    onChange={handleChange}
+                    placeholder="Enter city"
+                    className="w-full rounded-lg border border-[#C9BDBB] bg-transparent px-4 py-4 outline-none focus:border-[#762F43]"
+                  />
+                </div>
 
-              <textarea
-                required
-                name="address"
-                rows="5"
-                placeholder="House number, street, city, state and PIN code"
-                value={details.address}
-                onChange={handleChange}
-                className="w-full resize-none rounded-xl border border-[#DFC6C5] bg-white px-4 py-4 text-sm outline-none focus:border-[#762F43]"
-              />
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                    State *
+                  </label>
+                  <select
+                    required
+                    name="state"
+                    autoComplete="address-level1"
+                    value={details.state}
+                    onChange={handleChange}
+                    className="w-full rounded-lg border border-[#C9BDBB] bg-transparent px-3 py-4 outline-none focus:border-[#762F43]"
+                  >
+                    <option value="">Select state</option>
+                    {states.map((state) => (
+                      <option key={state} value={state}>{state}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* LANDMARK AND ADDRESS TYPE */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                    Landmark (Optional)
+                  </label>
+                  <input
+                    name="landmark"
+                    value={details.landmark}
+                    onChange={handleChange}
+                    placeholder="Nearby landmark"
+                    className="w-full rounded-lg border border-[#C9BDBB] bg-transparent px-4 py-4 outline-none focus:border-[#762F43]"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                    Address Type
+                  </label>
+                  <select
+                    name="addressType"
+                    value={details.addressType}
+                    onChange={handleChange}
+                    className="w-full rounded-lg border border-[#C9BDBB] bg-transparent px-3 py-4 outline-none focus:border-[#762F43]"
+                  >
+                    <option value="Home">Home</option>
+                    <option value="Work">Work</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* OPTIONAL EMAIL */}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-[#4B4141]">
+                  Email ID (Optional)
+                </label>
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  value={details.email}
+                  onChange={handleChange}
+                  placeholder="Enter email address"
+                  className="w-full rounded-lg border border-[#C9BDBB] bg-transparent px-4 py-4 outline-none focus:border-[#762F43]"
+                />
+              </div>
             </div>
 
             {/* PAYMENT SECTION */}

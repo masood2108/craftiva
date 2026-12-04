@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Heart,
   Truck,
+    Share2,
   ShieldCheck,
   Star,
   ShoppingBag,
@@ -200,6 +201,26 @@ export default function Home({ onAdd }) {
         : [...previous, id]
     );
   };
+  const handleShare = async (product) => {
+  const productUrl = `${window.location.origin}/product/${product.id}`;
+
+  try {
+    if (navigator.share) {
+      await navigator.share({
+        title: product.name,
+        text: `Check out ${product.name} at CRAFTIVA!`,
+        url: productUrl,
+      });
+    } else {
+      await navigator.clipboard.writeText(productUrl);
+      alert("Product link copied!");
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      console.error("Share error:", error);
+    }
+  }
+};
 
   return (
     <main className="overflow-hidden bg-[#FFF9F7] text-[#302326]">
@@ -424,6 +445,30 @@ export default function Home({ onAdd }) {
                     }
                   />
                 </button>
+                {/* SHARE BUTTON */}
+<button
+  onClick={() => handleShare(product)}
+  aria-label="Share product"
+  className="absolute right-14 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-md hover:bg-[#F9E5ED] transition"
+>
+  <Share2 size={17} className="text-[#93475F]" />
+</button>
+
+{/* WISHLIST BUTTON */}
+<button
+  onClick={() => toggleWishlist(product.id)}
+  aria-label="Toggle wishlist"
+  className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-md"
+>
+  <Heart
+    size={17}
+    className={
+      wishlist.includes(product.id)
+        ? "fill-[#A65370] text-[#A65370]"
+        : "text-[#93475F]"
+    }
+  />
+</button>
 
                 <ProductCard product={product} onAdd={onAdd} />
               </div>
